@@ -129,10 +129,24 @@
   };
 
   const apiUrl = (url) => url.startsWith('/api/') ? `${contextPath}${url}` : url;
+  function clearLogin() {
+    localStorage.removeItem('hotel_uitm_user');
+    localStorage.removeItem('hotel_uitm_profile');
+    user = null;
+    profile = null;
+  }
+  function logOut() {
+    clearLogin();
+    fetch(apiUrl('/api/auth/logout'), { method: 'POST', keepalive: true }).catch(() => {});
+  }
   async function request(url, options = {}) {
     const response = await fetch(apiUrl(url), options);
     const type = response.headers.get('content-type') || '';
     const data = type.includes('application/json') ? await response.json() : await response.blob();
+    if (response.status === 401 && user && url !== '/api/auth/login') {
+      clearLogin();
+      navigate('auth');
+    }
     if (!response.ok) {
       const message = data && data.error ? data.error : `Request failed (${response.status})`;
       throw new Error(message);
@@ -2239,10 +2253,7 @@
       return;
     } else if (action === 'logout') {
       window.clearTimeout(inactivityTimer);
-      localStorage.removeItem('hotel_uitm_user');
-      localStorage.removeItem('hotel_uitm_profile');
-      user = null;
-      profile = null;
+      logOut();
       navigate('landing');
     } else if (action === 'acknowledge-session-expired') {
       document.querySelector('[data-session-expired]')?.classList.add('hidden');
@@ -2447,10 +2458,7 @@
     window.clearTimeout(inactivityTimer);
     inactivityTimer = window.setTimeout(() => {
       inactivityTimer = null;
-      localStorage.removeItem('hotel_uitm_user');
-      localStorage.removeItem('hotel_uitm_profile');
-      user = null;
-      profile = null;
+      logOut();
       navigate('landing');
       expired?.classList.remove('hidden');
     }, 5 * 60 * 1000);

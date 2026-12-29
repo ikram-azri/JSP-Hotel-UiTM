@@ -493,7 +493,17 @@ public final class ApiHandler implements HttpHandler {
         return ok(modelRows(customerPaymentsDA.invoicesForCustomer(cust)));
     }
 
-    Object invoicePdf(HttpExchange x, String id) throws IOException {
+    String bookingField(String bookingId, String field) {
+        Map<String, Object> booking = db.find("bookings", "bookID", bookingId);
+        return booking == null ? null : text(booking, field);
+    }
+
+    String invoiceOwner(String invoiceId) {
+        Map<String, Object> invoice = findInvoice(invoiceId);
+        return invoice == null ? null : bookingField(text(invoice, "bookID"), "custID");
+    }
+
+    private Map<String, Object> findInvoice(String id) {
         Map<String, Object> invoice = null;
         String requested = id.trim().toUpperCase(Locale.ROOT);
         for (Map<String, Object> i : db.all("invoices")) if (text(i, "invoiceID").trim().equalsIgnoreCase(requested)) { invoice = i; break; }
@@ -508,6 +518,11 @@ public final class ApiHandler implements HttpHandler {
         }
         if (invoice == null && requested.startsWith("B"))
             for (Map<String, Object> i : db.all("invoices")) if (text(i, "bookID").equalsIgnoreCase(requested)) { invoice = i; break; }
+        return invoice;
+    }
+
+    Object invoicePdf(HttpExchange x, String id) throws IOException {
+        Map<String, Object> invoice = findInvoice(id);
         if (invoice == null) throw new HttpError(404, "Invoice not found");
         Map<String, Object> booking = db.find("bookings", "bookID", text(invoice, "bookID"));
         String item = booking == null ? null : text(booking, "itemName");
